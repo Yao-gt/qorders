@@ -169,6 +169,22 @@ Both require authentication.
 
 ---
 
+# 🖼️ Images
+
+## /admin
+
+![/admin](https://github.com/user-attachments/assets/89f513c6-ea65-4846-911f-1c2973d793ac)
+
+## /table/tableId
+
+![/table/tableId](https://github.com/user-attachments/assets/529acf5b-2efe-4d37-a476-68f0b41c8163)
+
+## /kitchen
+
+![/kitchen](https://github.com/user-attachments/assets/88898505-db73-4404-a8b5-94c8a0a3da0f)
+
+---
+
 # 👨🏻‍💻 Author
 
 Developed by Yao Chau.
