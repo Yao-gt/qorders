@@ -151,6 +151,8 @@ Create collections:
 npm run dev
 ```
 
+---
+
 # 🔐 Protected routes
 
 ## Admin
@@ -166,6 +168,36 @@ npm run dev
 ```
 
 Both require authentication.
+
+---
+
+# Security and location validation
+
+Qorders uses geolocation validation to prevent customers from placing orders outside the restaurant.
+
+## How does it work?
+
+Before sending an order, the app:
+
+1. Requests the user's location via the browser.
+2. Calculates the distance between the customer and the restaurant.
+3. Allows orders to be sent only if the user is within the permitted range.
+
+---
+
+## Location settings
+
+The settings are located at:
+
+```txt
+src/config/location.js
+```
+
+### Parameters
+
+- lat: Restaurant latitude
+- lng: Restaurant longitude
+- radiusKm: Allowed radius in kilometers
 
 ---
 

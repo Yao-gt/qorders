@@ -9,6 +9,43 @@ import {
 import { useParams } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
+import {
+  RESTAURANT_LOCATION
+} from "../config/location";
+
+function calculateDistance(
+  lat1,
+  lon1,
+  lat2,
+  lon2
+) {
+  const R = 6371; // radio tierra km
+
+  const dLat =
+    ((lat2 - lat1) * Math.PI) / 180;
+
+  const dLon =
+    ((lon2 - lon1) * Math.PI) / 180;
+
+  const a =
+    Math.sin(dLat / 2) *
+    Math.sin(dLat / 2) +
+
+    Math.cos((lat1 * Math.PI) / 180) *
+    Math.cos((lat2 * Math.PI) / 180) *
+
+    Math.sin(dLon / 2) *
+    Math.sin(dLon / 2);
+
+  const c =
+    2 *
+    Math.atan2(
+      Math.sqrt(a),
+      Math.sqrt(1 - a)
+    );
+
+  return R * c;
+}
 
 function normalizeText(text) {
   return text
@@ -30,6 +67,10 @@ function HomePage() {
     useState(false);
   const [search, setSearch] =
     useState("");
+  const [isSendingOrder, setIsSendingOrder] =
+    useState(false);
+  const [isCheckingLocation, setIsCheckingLocation] =
+    useState(false);
   const { tableId } = useParams();
   const navigate = useNavigate();
 
@@ -166,34 +207,103 @@ function HomePage() {
     }));
   }
 
+  async function validateLocation() {
+    return new Promise((resolve) => {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+
+          const userLat =
+            position.coords.latitude;
+
+          const userLng =
+            position.coords.longitude;
+
+          // Coordenadas restaurante
+          const restaurantLat = RESTAURANT_LOCATION.location.lat;
+          const restaurantLng = RESTAURANT_LOCATION.location.lng;
+
+          const distance =
+            calculateDistance(
+              userLat,
+              userLng,
+              restaurantLat,
+              restaurantLng
+            );
+
+          resolve(
+            distance <=
+            RESTAURANT_LOCATION.location.radiusKm
+          );
+        },
+        () => resolve(false)
+      );
+    });
+  }
+
   async function confirmSendOrder() {
+
     if (cart.length === 0) return;
+    if (isSendingOrder) return;
+
+    setIsSendingOrder(true);
+    setIsCheckingLocation(true);
 
     try {
-      const docRef = await addDoc(collection(db, "orders"), {
-        table: Number(tableId),
-        items: cart.map((item) => ({
-          productId: item.id,
-          name: item.name,
-          price: item.price,
-          quantity: item.quantity
-        })),
-        total,
-        status: "pending",
-        createdAt: serverTimestamp()
-      });
 
+      const isInside =
+        await validateLocation();
+
+      if (!isInside) {
+
+        setIsCheckingLocation(false);
+        setIsSendingOrder(false);
+        setIsConfirmOpen(false);
+
+        toast.error(
+          `Debes estar a máximo ${RESTAURANT_LOCATION.location.radiusKm * 1000} metros del restaurante`
+        );
+
+        return;
+      }
+
+      const docRef = await addDoc(
+        collection(db, "orders"),
+        {
+          table: Number(tableId),
+
+          items: cart.map((item) => ({
+            productId: item.id,
+            name: item.name,
+            price: item.price,
+            quantity: item.quantity
+          })),
+
+          total,
+          status: "pending",
+          createdAt: serverTimestamp()
+        }
+      );
+
+      setIsCheckingLocation(false);
+      setIsSendingOrder(false);
       setIsConfirmOpen(false);
 
       toast.success("Pedido enviado");
 
       setCart([]);
+
       navigate(`/order/${docRef.id}`);
 
     } catch (error) {
+
       console.error(error);
 
-      toast.error("Error al enviar pedido");
+      setIsCheckingLocation(false);
+      setIsSendingOrder(false);
+
+      toast.error(
+        "Error al enviar pedido"
+      );
     }
   }
 
@@ -623,10 +733,16 @@ function HomePage() {
             </div>
 
             <button
+              disabled={isSendingOrder}
               onClick={confirmSendOrder}
-              className="w-full mt-4 bg-orange-500 py-4 rounded-2xl font-bold"
+              className={`w-full mt-4 py-4 rounded-2xl font-bold ${isSendingOrder
+                ? "bg-zinc-700 cursor-not-allowed"
+                : "bg-orange-500"
+                }`}
             >
-              Enviar pedido
+              {isSendingOrder
+                ? "Validando ubicación..."
+                : "Enviar pedido"}
             </button>
           </div>
         </div>
@@ -641,7 +757,7 @@ function HomePage() {
           />
 
           <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
-            <div className="bg-zinc-900 border border-zinc-800 rounded-3xl w-full max-w-md p-6">
+            <div className="relative bg-zinc-900 border border-zinc-800 rounded-3xl w-full max-w-md p-6">
 
               <h2 className="text-2xl font-bold mb-4">
                 Confirmar pedido
@@ -691,15 +807,35 @@ function HomePage() {
                   </button>
 
                   <button
+                    disabled={isSendingOrder}
                     onClick={confirmSendOrder}
-                    className="flex-1 bg-orange-500 py-3 rounded-2xl font-bold"
+                    className={`flex-1 py-3 rounded-2xl font-bold transition-all ${isSendingOrder
+                      ? "bg-zinc-700 cursor-not-allowed"
+                      : "bg-orange-500 hover:bg-orange-600"
+                      }`}
                   >
-                    Confirmar
+                    {isSendingOrder
+                      ? "Validando..."
+                      : "Confirmar"}
                   </button>
 
                 </div>
               </div>
             </div>
+            {isCheckingLocation && (
+              <div className="absolute inset-0 bg-black/70 backdrop-blur-sm rounded-3xl flex flex-col items-center justify-center z-50">
+
+                <div className="w-14 h-14 border-4 border-white/20 border-t-orange-500 rounded-full animate-spin" />
+
+                <p className="mt-6 text-xl font-bold">
+                  Validando pedido...
+                </p>
+
+                <p className="text-zinc-400 mt-2 text-sm">
+                  Por favor espere
+                </p>
+              </div>
+            )}
           </div>
         </>
       )}
