@@ -72,7 +72,7 @@ It allows customers to place orders from their tables using QR codes (urls); and
 ## 1. Clone repository
 
 ```bash
-git clone https://github.com/TU-USUARIO/qorders.git
+git clone https://github.com/Yao-gt/qorders.git
 ```
 
 ## 2. Go to the project
